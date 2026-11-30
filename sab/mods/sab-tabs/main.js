@@ -14,18 +14,21 @@
 //   shared "sab.context.panes" for the spaces sidebar.
 // - + opens the shipped new-menu.
 // - gcloud: who is logged in (dot: green yes, red no or expired), the project
-//   in the chip, account and project in the tooltip; the small button beside it
-//   runs `gcloud auth login` in a new tab (also cmd-alt-g).
+//   in the chip, account and project in the tooltip. A click on the chip opens
+//   the project switcher (gcloud.js, also cmd-alt-p); the small button beside
+//   it runs `gcloud auth login` in a new tab (also cmd-alt-g).
 // - Open in editor (cmd-shift-o): the sab-open-with popup for the focused pane.
 // - Panel buttons: Files, Changes, PR, Issues toggle the right side panel
 //   (`panel` / `panel-body` in layouts/sab.json); remembered per space.
+// The same mod draws the gcloud project switcher, as an overlay with props.view "gcloud".
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, layout, settings, exec, focused, nextCommand } from "herdr";
 import { ClaudeContext, cleanTitle } from "./context.js";
 import { cfg, readSettings, SHARED_KEY, CONTEXT_KEY, jiraKey, jiraUrl, withPin } from "./config.js";
 import { jiraTitle, fetchJiraTitles, loadJiraCache } from "./jira.js";
-import { shared, setShared, notify } from "herdr";
+import { shared, setShared, notify, props } from "herdr";
+import { ProjectPicker, openProjects } from "./gcloud.js";
 
 const ICON = "mods/sab-panel/icons/";
 const PANELS = [
@@ -92,8 +95,8 @@ function age(ms) {
   return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`;
 }
 
-export default class Tabs extends View {
-  init(_props, cx) {
+class TabBar {
+  init(cx) {
     this.pressed = null;
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     this.gcloud = { state: "loading" };
@@ -126,7 +129,8 @@ export default class Tabs extends View {
       for (;;) {
         const c = await nextCommand();
         if (c === "gcloud-login") this.gcloudLogin();
-        if (c === "gcloud-refresh") this.gcloudRefresh(cx, true);
+        if (c === "gcloud-refresh") { this.gcloud = { ...this.gcloud, tokenAt: 0 }; this.gcloudRefresh(cx, true); }
+        if (c === "gcloud-projects" && cfg().gcloud.enabled && this.gcloud.state !== "missing") openProjects(this.gcloud, "top");
         if (c === "jira-open") this.openJira();
         cx.notify();
       }
@@ -234,12 +238,12 @@ export default class Tabs extends View {
       : g.state === "error" ? `gcloud: ${g.error}`
       : [g.state === "in" ? `Logged in as ${g.active}` : g.state === "expired" ? `${g.active}: the login expired, log in again` : "Not logged in to gcloud",
         `Project: ${g.project ?? "none set"}`, g.account && g.account !== g.active ? `Configured account: ${g.account}` : null,
-        g.at ? `Checked ${age(g.at)} · click to check again` : null].filter(Boolean).join("\n");
+        g.at ? `Checked ${age(g.at)}` : null, "Click to switch project  ⌘⌥P"].filter(Boolean).join("\n");
     const loginTip = g.state === "in" ? "gcloud auth login (switch account)" : "Log in: gcloud auth login";
     return h_flex().flex_none().items_center().gap(1)
       .child(h_flex().id("gcloud-chip").h(26).pl(7).pr(8).gap(6).items_center().rounded(6).text_size(11.5).text_color(t.muted)
         .tooltip(tip).hover((s) => s.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", stop)
-        .on_click((_e, cx) => this.gcloudRefresh(cx, true))
+        .on_click((_e, cx) => { this.gcloudRefresh(cx, true); openProjects(this.gcloud); })
         .child(svg("icons/gcloud.svg").size(13).text_color(t.muted))
         .child(div().size(6).flex_none().rounded_full().bg(color))
         .when(Boolean(label), (el) => el.child(div().max_w(150).truncate().child(label))))
@@ -397,5 +401,18 @@ export default class Tabs extends View {
         .child(button("minimize", "−", () => run("window.minimize")))
         .child(button("maximize", "□", () => run("window.maximize")))
         .child(button("close-window", svg(`${ICON}close.svg`).size(13), () => run("window.close"))));
+  }
+}
+
+// The tab bar, or (props.view "gcloud") the project switcher it opens.
+export default class Tabs extends View {
+  init(_props, cx) {
+    const p = props() ?? {};
+    this.view = p.view === "gcloud" ? new ProjectPicker() : new TabBar();
+    this.view.init(cx, p);
+  }
+
+  render(cx) {
+    return this.view.render(cx);
   }
 }

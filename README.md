@@ -85,8 +85,9 @@ right. It follows the pane you're in, so each session sees its own repository.
   reading, dimmed, with its age in the tooltip.
 - **Jira ticket titles** (off by default; needs an API token in a netrc file): `DS-1234 · Fix cart
   login` on tabs and in tooltips, and on spaces and worktrees in the sidebar.
-- **gcloud login at a glance.** A chip shows whether you're logged in and to which project. A
-  small button runs `gcloud auth login`.
+- **gcloud login and projects at a glance.** A chip shows whether you're logged in and to which
+  project. Click it (`⌘⌥P`) to switch project or configuration. A small button runs
+  `gcloud auth login`.
 
 ### A spaces sidebar that knows your worktrees
 
@@ -120,6 +121,7 @@ in the tab bar. Every feature can be turned off or tuned there. Changes apply li
 | `⌘⇧O` | Open the focused pane's folder in an editor |
 | `⌘⌥,` | herdr-toolkit settings |
 | `⌘⌥G` | `gcloud auth login` in a new tab |
+| `⌘⌥P` | Switch gcloud project |
 | `⌘⌥J` | Open the tab's Jira ticket |
 | Double-click a tab, or `F2` | Name it (empty: back to the automatic name) |
 
@@ -149,7 +151,7 @@ You need the Herdr desktop app, `git`, `python3`, and the [GitHub CLI](https://c
 |---|---|
 | `git`, `find` | Files and Changes |
 | `gh` | PR and Issues, only while that panel is shown |
-| `gcloud` | `config list`, `auth list`, and `auth print-access-token` for the login check |
+| `gcloud` | `config list`, `auth list`, and `auth print-access-token` for the login check; `projects list`, `config set project` and `config configurations` for the project switcher |
 | `open`, `sh` | Finding and starting editors |
 
 It reads files only in the folders you work in, plus your Claude Code status-line snapshot.

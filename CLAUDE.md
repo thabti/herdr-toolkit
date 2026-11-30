@@ -64,6 +64,13 @@ User docs live in `docs/GUIDE.md`. Its §11 "How it is built" covers the file ma
 - **Rename** opens Herdr's `prompt` mod itself (`renameDialog`) with `value: s.name`, because `space.rename` with no name leaves the field empty for an unnamed space. `Shift-F2` is still Herdr's own and stays empty.
 - `mod.open` can't pass props, so the popups can't be opened from the CLI. Test them with the Node stubs below.
 
+## gcloud project switcher (`sab-tabs/gcloud.js`)
+
+- `sab-tabs` is two views now: its default export picks `ProjectPicker` when `props().view === "gcloud"`, else `TabBar` (the bar). Open it with `openProjects(state, at)`; the chip's click and `cmd-alt-p` (`sab-tabs.gcloud-projects`) do.
+- It lists configurations (only when there are several) and `gcloud projects list`; a pick runs `gcloud config configurations activate` or `gcloud config set project … --quiet`, then `run("sab-tabs.gcloud-refresh")` so the bar re-reads at once.
+- The project list (10 min) and recents live in shared `sab.gcloud.projects` / `sab.gcloud.recent`. **Not localStorage:** every overlay instance gets its own store file (`data/<mod>/store-<hash>.json`), so a popup never sees what the last one wrote.
+- **Popups size to their content**; `height` in `openOverlay` is only a cap. A scrolling list inside one needs its own `max_h`, not `flex_1`.
+
 ## Memory panel, sidebar context, Jira titles
 
 - **Off by default.** `panels.memory`, `context.spaces`, `jira.titles` and `spaces.worktrees` default to false, so a fresh install behaves as before these features until they are turned on. With `spaces.worktrees` off, `sab-spaces` lists no free worktrees and its right-click opens Herdr's `menu` mod, not `menus.js`.

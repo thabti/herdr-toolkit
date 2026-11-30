@@ -7,7 +7,7 @@ This guide covers everything herdr-toolkit adds to Herdr, how to use it day to d
 - [3. The side panel](#3-the-side-panel)
 - [4. Tabs that name themselves](#4-tabs-that-name-themselves)
 - [5. Claude Code context](#5-claude-code-context)
-- [6. gcloud login](#6-gcloud-login)
+- [6. gcloud login and projects](#6-gcloud-login-and-projects)
 - [7. Open in editor](#7-open-in-editor)
 - [8. Workflows](#8-workflows)
 - [9. Settings](#9-settings)
@@ -83,7 +83,7 @@ Tab bar, left to right:
 |---|---|
 | Tabs | Self-naming ([§4](#4-tabs-that-name-themselves)). A Claude tab shows its context %. Click selects, drag reorders, double-click names, right-click opens Herdr's tab menu, and the mouse wheel moves between tabs. |
 | `+` | Herdr's new-tab menu: a shell or any installed agent |
-| ☁ ● project | gcloud chip: click to check again ([§6](#6-gcloud-login)) |
+| ☁ ● project | gcloud chip: click to switch project ([§6](#6-gcloud-login-and-projects)) |
 | ↪ | `gcloud auth login` |
 | ⧉ | Open in editor ([§7](#7-open-in-editor)) |
 | Files · Changes · PR · Issues | Toggle the side panel ([§3](#3-the-side-panel)). With labels on, Changes shows the focused pane's branch instead of its name ("Changes" when there is none). |
@@ -289,7 +289,7 @@ Otherwise the tab shows nothing rather than guess. A conversation shows a figure
 
 ---
 
-## 6. gcloud login
+## 6. gcloud login and projects
 
 The chip shows `☁ ● my-project`:
 
@@ -299,7 +299,14 @@ The chip shows `☁ ● my-project`:
 | red | not logged in, or the login expired (for example, your organisation requires reauthentication) |
 | grey | checking |
 
-The tooltip shows the account, the project, any configured account that differs, and when it last checked. **Click the chip** to check again now.
+The tooltip shows the account, the project, any configured account that differs, and when it last checked.
+
+**Click the chip** (or `⌘⌥P`) to switch project. A popup lists:
+
+- **Configurations**, when you have more than one (`gcloud config configurations list`). Picking one runs `gcloud config configurations activate <name>`.
+- **Projects** the account can see (`gcloud projects list`). The ones you used last come first. Picking one runs `gcloud config set project <id>`.
+
+Type to filter, then use ↑/↓ and Enter. If the text matches nothing, Enter sets it as the project id, for a project you can use but not list. The project list is kept for 10 minutes; **Reload** reads it again. Clicking the chip also checks the login again, and the chip updates as soon as you switch.
 
 **↪** (or `⌘⌥G`) opens a tab named "gcloud login" running `gcloud auth login`. Finish in the browser, and the chip turns green within about 10 s: it checks every 10 s for 3 minutes after a login starts. Close the tab when you're done.
 
@@ -307,7 +314,7 @@ What it runs: `gcloud config list` and `gcloud auth list` every 2 minutes. If **
 
 Settings: the chip can show the project, the account, or just the dot. You can also change the intervals, turn off the token check, and change the login command (for example `auth login --update-adc` to refresh application-default credentials too).
 
-The chip reflects your **active gcloud configuration**, which is global, not per terminal.
+The chip reflects your **active gcloud configuration**, which is global, not per terminal: switching project changes it for every terminal, and for agents already running.
 
 ---
 
@@ -461,7 +468,7 @@ Replace any agent task's first message with `prompts.<task>`. The tasks are `rev
 | "No repository here" | The focused pane isn't inside a git repository. Click into one. |
 | "Issues are turned off for this repository." | Issues are disabled on GitHub for that repository. |
 | No context % on a Claude tab | No snapshot yet (see [§5](#5-claude-code-context)), or no reading matched (several Claude panes in one folder, and a title that isn't the session name). Check that `claude-statusline.json` updates when that agent works. |
-| gcloud chip red right after logging in | Wait ~10 s, or click the chip. Running `gcloud auth print-access-token` in a terminal shows the real error. |
+| gcloud chip red right after logging in | Wait ~10 s, or click the chip (it checks again). Running `gcloud auth print-access-token` in a terminal shows the real error. |
 | gcloud chip missing | `gcloud` isn't on Herdr's PATH, or it is turned off in settings. |
 | Panel buttons gone | Turned off in settings → Side panels. |
 | Settings don't stick | Check that `~/.config/herdr-app/sab.json` is valid JSON; a notification says so if it isn't. |
@@ -481,7 +488,7 @@ sab/
   shared/config.js        settings defaults + load/save; copied into each mod
   shared/jira.js          Jira ticket titles (curl + netrc), shared "sab.jira.titles"
   mods/
-    sab-tabs/             tab bar: names, context, gcloud, buttons; publishes sab.json
+    sab-tabs/             tab bar: names, context, gcloud (gcloud.js: project switcher), buttons; publishes sab.json
       context.js          status-line snapshot readings
     sab-panel/            one mod, six panels chosen by props.panel
       files.js changes.js pr.js issues.js memory.js preview.js lib.js icons/
