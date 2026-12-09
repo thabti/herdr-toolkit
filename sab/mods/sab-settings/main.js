@@ -213,7 +213,7 @@ export default class Settings extends View {
     const pr = !c.panels.pr;
     return v_flex().w_full()
       .child(this.heading(t, "In the tab bar"))
-      .child(this.chips(t, "Panels", "GitHub panels read with gh only while shown", [["panels.files", "Files"], ["panels.changes", "Changes"], ["panels.pr", "Pull requests"], ["panels.issues", "Issues"], ["panels.memory", "Memory"]]))
+      .child(this.chips(t, "Panels", "GitHub panels read with gh only while shown", [["panels.files", "Files"], ["panels.changes", "Changes"], ["panels.pr", "Pull requests"], ["panels.issues", "Issues"], ["panels.memory", "Memory"], ["panels.ports", "Ports"]]))
       .child(this.toggle(t, "changes.commit", "Commit from Changes", "The message field and Commit button", !c.panels.changes))
       .child(this.toggle(t, "changes.createPr", "Create PR from Changes", "Beside Commit, on a branch with commits its base doesn't have: pushes it and runs gh pr create --fill", !c.panels.changes))
       .child(this.toggle(t, "pr.createDraft", "Create pull requests as drafts", "Create PR in the Changes and PR panels", !c.panels.changes && !c.panels.pr))
@@ -231,7 +231,13 @@ export default class Settings extends View {
       .child(this.toggle(t, "pr.rowActions", "Actions on the open list", "Open in browser, Review and Describe on each row", pr))
       .child(div().h(18))
       .child(this.heading(t, "Issues"))
-      .child(this.stepper(t, "issues.limit", "Show up to", "The most recently updated open issues", { min: 25, max: 500, step: 25, disabled: !c.panels.issues }));
+      .child(this.stepper(t, "issues.limit", "Show up to", "The most recently updated open issues", { min: 25, max: 500, step: 25, disabled: !c.panels.issues }))
+      .child(div().h(18))
+      .child(this.heading(t, "Ports"))
+      .child(this.toggle(t, "ports.tabCount", "Ports on the button", "The Ports button shows the focused pane's listening ports (:3000), checked with lsof in the background", !c.panels.ports))
+      .child(this.stepper(t, "ports.refreshSeconds", "Check every", "How often lsof runs", { min: 2, max: 60, step: 1, unit: " s", disabled: !c.panels.ports }))
+      .child(this.toggle(t, "ports.others", "Ports from other folders", "Below the pane's own, those started anywhere else", !c.panels.ports))
+      .child(this.toggle(t, "ports.system", "System ports", "Also processes started in /, such as AirPlay and other app daemons", !c.panels.ports));
   }
 
   contextPage(t, c) {

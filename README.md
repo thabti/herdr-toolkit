@@ -65,6 +65,7 @@ right. It follows the pane you're in, so each session sees its own repository.
 | **PR** | Every open pull request, with labels, comments, checks, unresolved threads, reviewers, files and diffs, and merge. |
 | **Issues** (off by default) | The repository's open GitHub issues, grouped and filterable. |
 | **Memory** (off by default) | What Claude Code loads for the pane's project (CLAUDE.md files, rules, auto memory), with token sizes. |
+| **Ports** (off by default) | The ports listening on the machine, the pane's folder first; open, copy or stop each one. The tab bar button shows the pane's ports (`:3000`). |
 
 - **Hand work to your agent.** From a pull request, one click starts a **Code review**,
   **Describe change**, **Explain**, **Address feedback** or **Resolve conflicts** task in a new

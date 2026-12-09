@@ -73,12 +73,20 @@ User docs live in `docs/GUIDE.md`. Its §11 "How it is built" covers the file ma
 
 ## Memory panel, sidebar context, Jira titles
 
-- **Off by default.** `panels.memory`, `context.spaces`, `jira.titles` and `spaces.worktrees` default to false, so a fresh install behaves as before these features until they are turned on. With `spaces.worktrees` off, `sab-spaces` lists no free worktrees and its right-click opens Herdr's `menu` mod, not `menus.js`.
+- **Off by default.** `panels.memory`, `panels.ports`, `context.spaces`, `jira.titles` and `spaces.worktrees` default to false, so a fresh install behaves as before these features until they are turned on. With `spaces.worktrees` off, `sab-spaces` lists no free worktrees and its right-click opens Herdr's `menu` mod, not `menus.js`.
 
 - **Memory** (`sab-panel/memory.js`): CLAUDE.md / CLAUDE.local.md / .claude/CLAUDE.md in the pane's folder and every parent, the repo's and `~/.claude` rules, and auto memory at `~/.claude/projects/<path with [^A-Za-z0-9] → ->/memory`. Worktrees have no memory folder of their own: it tries the main checkout (`--git-common-dir`), then the repo top, then the folder. Local only.
 - **Sidebar context:** sab-tabs publishes each Claude pane's reading as shared `CONTEXT_KEY` (`sab.context.panes`, `{ pane: { pct, at, size, model } }`) every 3 s. `list.js` `contextChip` takes the max per space. Setting `context.spaces`.
 - **Jira titles** (`shared/jira.js`): `jiraTitle(key)` is safe to call while drawing: it only reads shared `sab.jira.titles` and queues the key. `fetchJiraTitles()` runs from timers (sab-tabs every 3 s with `tell`/`persist`; sab-spaces every 3 s). curl reads the login from `jira.netrc` (`--netrc-file`), never argv. Settings `jira.titles`, `jira.netrc`, `jira.tabTitle`, `jira.refreshMinutes`.
 - **Export settings…** (`exportSettings` in sab-settings): `pickFolder`, then `writeTextFile(…, null)` of `diff(DEFAULTS, cfg())` to `herdr-toolkit-settings.json`; when that exists, the name gets a timestamp. Then `open -R`.
+
+## Ports panel (`sab-panel/ports.js`, `shared/portscan.js`)
+
+- `readPorts(on)` makes three calls (~0.1 s together): `lsof -iTCP -sTCP:LISTEN -FpcLn`, `lsof -a -d cwd -Fpn -p <pids>`, `ps -o pid=,etime=,command= -p <pids>`. One row per pid and port; IPv4/IPv6 duplicates merge into `hosts`.
+- **No pids from Herdr**, so a port belongs to a pane by folder: `belongs(procCwd, paneCwd)` is the same folder, inside it, or a parent of it, never `~` or `/`. Processes with cwd `/` are "System" (launchd daemons), hidden unless `ports.system`.
+- The shared file is `portscan.js`, not `ports.js`: sync-shared copies by name and would overwrite the panel.
+- sab-tabs runs its own scan every `ports.refreshSeconds` (only while `panels.ports` and `ports.tabCount` are on) and matches the focused pane while drawing, so switching panes is instant. The panel scans on its own while shown.
+- Settings `panels.ports` (off by default), `ports.tabCount`, `ports.refreshSeconds`, `ports.others`, `ports.system`, `ports.ignore` (`["claude"]`). Stop runs `kill <pid>` with `{ cwd, on }`; a second press within 4 s confirms.
 
 ## Testing without the app
 

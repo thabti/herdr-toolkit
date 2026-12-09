@@ -198,6 +198,16 @@
                       }
                     },
                     {
+                      "id": "ports",
+                      "type": "block",
+                      "content": {
+                        "mod": "sab-panel",
+                        "props": {
+                          "panel": "ports"
+                        }
+                      }
+                    },
+                    {
                       "id": "preview",
                       "type": "block",
                       "content": {

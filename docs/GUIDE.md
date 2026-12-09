@@ -205,6 +205,18 @@ Off by default: turn it on in settings → Panels. What Claude Code loads as con
 
 The header totals what is loaded every session. Click a file to read it; ↗ opens it in an editor. The list follows changes to the memory folder as Claude writes them. This computer only.
 
+### Ports
+
+Off by default: turn it on in settings → Panels. The TCP ports listening on the focused pane's machine (`lsof -iTCP -sTCP:LISTEN`), read every 5 s while the panel is shown:
+
+- **This folder**: ports whose process was started in the pane's folder, in a folder inside it, or in a parent of it short of `~` (a server started at the repository root while the pane is in `src/`). Herdr doesn't tell mods which process runs in a pane, so this goes by each process's working folder; a server a script started from elsewhere lands under Other folders.
+- **Other folders**: everything else (settings → Panels → Ports from other folders).
+- **System**: processes started in `/`, such as AirPlay (`ControlCenter`) and other app daemons. Hidden unless you turn on System ports.
+
+Each row shows the port, a short name for the command (`node vite`, `java GradleDaemon`), how long it has run and its folder; hover for the full command line and process id. ↗ opens `http://localhost:<port>`, the copy button copies the URL, and ✕ stops the process (`kill`; press again within 4 s to confirm). Commands in `ports.ignore` (`claude` by default: Claude Code's own IDE bridge) are never listed. A pane on another machine reads that machine's ports, if it has `lsof`.
+
+**On the tab bar**, the Ports button shows the focused pane's ports: `:3000`, `:3000 :5173`, or `Ports 3` for more. For that, `sab-tabs` runs `lsof` every 5 s (about 0.1 s each time) while the panel is enabled; turn off **Ports on the button** to stop it.
+
 ### Preview
 
 One file, rendered: Markdown is drawn, anything else shown as read-only code. It reloads whenever the file changes, so you can watch an agent write a plan or a doc. Open it from **Open with → Preview in the panel**, on any text file.
@@ -390,7 +402,7 @@ It looks like Herdr's own Settings and saves as you click. There is no Save butt
 | | Open in Finder | on | the focused pane's folder |
 | | Open in editor | on | `⌘⇧O` works either way |
 | | Labels beside icons | on | Off: icons only |
-| **Panels** | Files · Changes · Pull requests · Issues · Memory | Issues and Memory off | chips; off: no button |
+| **Panels** | Files · Changes · Pull requests · Issues · Memory · Ports | Issues, Memory and Ports off | chips; off: no button |
 | | Commit from Changes | on | |
 | | Create PR from Changes | on | push + `gh pr create --fill` |
 | | Create pull requests as drafts | on | Changes and PR panels |
@@ -402,6 +414,10 @@ It looks like Herdr's own Settings and saves as you click. There is no Save butt
 | | Merge with | Repo default | Squash · Merge · Rebase |
 | | Actions on the open list | on | ↗, Review, Describe |
 | | Issues: show up to | 100 | 25–500 |
+| | Ports on the button | on | the focused pane's ports on the Ports button; lsof in the background |
+| | Ports: check every | 5 s | 2–60 s |
+| | Ports from other folders | on | below the pane's own |
+| | System ports | off | processes started in `/` |
 | **GitHub** | Logged in to gh | — | every login; **Make active** (`gh auth switch`), **Add…** (`gh auth login`) |
 | | Find it automatically | on | first account that can see the repository |
 | | Pinned | none | `owner/name=login, …`; the panels' account menu sets these |
@@ -417,7 +433,7 @@ It looks like Herdr's own Settings and saves as you click. There is no Save butt
 | | Catch an expired login | on | network: `print-access-token` |
 | | Login command | `auth login` | args after `gcloud` |
 
-Only in `sab.json` (fine as they are for most people): `pr.refreshSeconds` (60), `issues.refreshSeconds` (120), `gcloud.refreshMinutes` (2), `gcloud.tokenCheckMinutes` (10), `context.staleMinutes` (10), `jira.refreshMinutes` (30), `github.accounts` (owner pins).
+Only in `sab.json` (fine as they are for most people): `pr.refreshSeconds` (60), `issues.refreshSeconds` (120), `gcloud.refreshMinutes` (2), `gcloud.tokenCheckMinutes` (10), `context.staleMinutes` (10), `jira.refreshMinutes` (30), `github.accounts` (owner pins), `ports.ignore` (`["claude"]`, commands never listed).
 
 ### Export
 
@@ -483,15 +499,16 @@ The project was called herdr-sab, and its internal names keep the `sab` prefix: 
 ```
 sab/
   layouts/sab.json        Herdr's main layout; tabs → sab-tabs, footer → sab-chrome,
-                          panel-body stack holds the six panels
+                          panel-body stack holds the seven panels
   keys.json               layout:sab keys, merged by the installer
   shared/config.js        settings defaults + load/save; copied into each mod
   shared/jira.js          Jira ticket titles (curl + netrc), shared "sab.jira.titles"
+  shared/portscan.js      listening ports (lsof + ps) and which belong to a folder
   mods/
     sab-tabs/             tab bar: names, context, gcloud (gcloud.js: project switcher), buttons; publishes sab.json
       context.js          status-line snapshot readings
-    sab-panel/            one mod, six panels chosen by props.panel
-      files.js changes.js pr.js issues.js memory.js preview.js lib.js icons/
+    sab-panel/            one mod, seven panels chosen by props.panel
+      files.js changes.js pr.js issues.js memory.js ports.js preview.js lib.js icons/
     sab-open-with/        the editor picker
     sab-settings/         the settings window
     sab-chrome/           Herdr's sidebar footer + "herdr-toolkit settings"
@@ -507,7 +524,7 @@ docs/GUIDE.md             this guide
 
 - **Panels are stack children, not mounted on demand.** `sab-tabs` uses `layout.select` / `layout.show` / `layout.hide`, as Herdr's own tab bar does, and never rewrites the layout tree. A hidden panel stays alive, so each panel checks `isShown(id)` before reading git or GitHub.
 - **Settings flow.** `sab-tabs` (always on screen) reads `sab.json` every 3 s and publishes it as shared `sab.settings`. Every mod reads `cfg()` (defaults with the file laid over them) and re-renders when it changes. `sab-settings` writes the file, as a diff from the defaults, and publishes at once.
-- **Shared code.** Herdr mods can't import each other's files, so `sab/shared/config.js` is copied into each mod by `scripts/sync-shared.sh`. Edit only the shared copy, then run the script (`install.sh` runs it too).
+- **Shared code.** Herdr mods can't import each other's files, so `sab/shared/*.js` (config, jira, gh, portscan) is copied into each mod by `scripts/sync-shared.sh`. Edit only the shared copy, then run the script (`install.sh` runs it too).
 - **No spinners.** Working states use slow `.loop("opacity")` dots. A `.spin()` redraws the whole window constantly.
 
 **Developing**

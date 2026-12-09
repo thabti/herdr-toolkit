@@ -46,7 +46,14 @@ export const DEFAULTS = {
     tabTitle: true,          // an unnamed tab reads "DS-1234 · title", not just the key
     refreshMinutes: 30,      // read a title again after this long
   },
-  panels: { files: true, changes: true, pr: true, issues: false, memory: false },  // memory: CLAUDE.md, rules and auto memory
+  panels: { files: true, changes: true, pr: true, issues: false, memory: false, ports: false },  // memory: CLAUDE.md, rules and auto memory; ports: listening TCP ports
+  ports: {
+    tabCount: true,          // the tab bar's Ports button shows the focused pane's ports (":3000", or a count)
+    refreshSeconds: 5,       // how often lsof runs (tab bar always, the panel while shown)
+    others: true,            // the panel also lists ports started in other folders
+    system: false,           // ... and ports of processes started in / (system and app daemons)
+    ignore: ["claude"],      // commands never listed (Claude Code's own IDE bridge)
+  },
   github: {
     autoAccount: true,       // find the logged-in gh account that can see each repository
     accounts: {},            // pin by owner: { "my-org": "my-login" }
