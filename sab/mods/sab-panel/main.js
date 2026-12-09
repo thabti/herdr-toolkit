@@ -1,12 +1,12 @@
-// herdr-toolkit's right side panel. One mod, seven panels chosen by `props.panel`:
+// herdr-toolkit's right side panel. One mod, six panels chosen by `props.panel`:
 // "files" (a lazy file browser with Markdown and code preview), "changes"
 // (git status, diffs and a commit), "pr" (pull requests: every open one, with
 // checks, threads, reviewers, labels, merge and agent tasks), "issues" (the
 // repository's open GitHub issues), "memory" (what Claude Code loads as
-// context: CLAUDE.md files, rules and auto memory), "ports" (listening TCP
-// ports, the pane's folder first) and "preview" (one file, chosen with
+// context: CLAUDE.md files, rules and auto memory) and "preview" (one file, chosen with
 // shared "sab.preview"). Each is a child of the `panel-body` stack; sab-tabs
-// selects one. Panels are derived from Kanso's kanso-panel (Apache-2.0).
+// selects one. "ports" is not a panel but a popup of this mod, opened from a
+// pane's header (sab-pane): the ports listening from that pane's folder. Panels are derived from Kanso's kanso-panel (Apache-2.0).
 import { View } from "gpui-kit";
 import { props } from "herdr";
 import { Files } from "./files.js";

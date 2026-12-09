@@ -65,7 +65,6 @@ right. It follows the pane you're in, so each session sees its own repository.
 | **PR** | Every open pull request, with labels, comments, checks, unresolved threads, reviewers, files and diffs, and merge. |
 | **Issues** (off by default) | The repository's open GitHub issues, grouped and filterable. |
 | **Memory** (off by default) | What Claude Code loads for the pane's project (CLAUDE.md files, rules, auto memory), with token sizes. |
-| **Ports** (off by default) | The ports listening on the machine, the pane's folder first; open, copy or stop each one. The tab bar button shows the pane's ports (`:3000`). |
 
 - **Hand work to your agent.** From a pull request, one click starts a **Code review**,
   **Describe change**, **Explain**, **Address feedback** or **Resolve conflicts** task in a new
@@ -74,6 +73,8 @@ right. It follows the pane you're in, so each session sees its own repository.
   repository in its own section, with a filter chip per repository, and commits to the one you
   pick. A repository with **worktrees** shows each worktree the same way.
 - **Create PR** beside Commit pushes the branch and opens a draft pull request from its commits.
+- **Ports on each pane** (off by default). A plug in the pane's header shows what listens from
+  its folder (`:3000`); click it to open, copy or stop each one.
 - **Several `gh` accounts.** Each repository is read with the logged-in account that can see it,
   found automatically. The account menu in the panel header switches it per repository or adds
   one.

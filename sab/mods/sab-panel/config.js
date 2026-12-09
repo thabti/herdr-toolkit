@@ -46,12 +46,11 @@ export const DEFAULTS = {
     tabTitle: true,          // an unnamed tab reads "DS-1234 · title", not just the key
     refreshMinutes: 30,      // read a title again after this long
   },
-  panels: { files: true, changes: true, pr: true, issues: false, memory: false, ports: false },  // memory: CLAUDE.md, rules and auto memory; ports: listening TCP ports
+  panels: { files: true, changes: true, pr: true, issues: false, memory: false },  // memory: CLAUDE.md, rules and auto memory
   ports: {
-    tabCount: true,          // the tab bar's Ports button shows the focused pane's ports (":3000", or a count)
-    refreshSeconds: 5,       // how often lsof runs (tab bar always, the panel while shown)
-    others: true,            // the panel also lists ports started in other folders
-    system: false,           // ... and ports of processes started in / (system and app daemons)
+    enabled: false,          // a ports button in each pane's header: the ports listening from its folder, in a popup
+    refreshSeconds: 5,       // how often lsof runs (in the background, and in the popup while open)
+    system: false,           // the popup's Other folders also lists processes started in / (system and app daemons)
     ignore: ["claude"],      // commands never listed (Claude Code's own IDE bridge)
   },
   github: {

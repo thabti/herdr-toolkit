@@ -40,7 +40,7 @@ herdr-app do layout.switch --name sab
 The installer:
 
 - copies `sab/layouts/sab.json` to `~/.config/herdr-app/layouts/`;
-- copies the mods `sab-tabs`, `sab-panel`, `sab-open-with`, `sab-settings`, `sab-chrome` and `sab-spaces` to `~/.config/herdr-app/mods/`;
+- copies the mods `sab-tabs`, `sab-panel`, `sab-open-with`, `sab-settings`, `sab-chrome`, `sab-spaces` and `sab-pane` to `~/.config/herdr-app/mods/`;
 - adds four keys to the `layout:sab` section of `keys.json`;
 - runs `herdr-app check` on each mod.
 
@@ -50,7 +50,7 @@ It refuses to overwrite a mod or layout of the same name that it didn't install.
 
 **Switch back.** Press `ctrl-shift-l`, or pick another layout in Herdr's Settings → Look.
 
-**Remove.** `scripts/install.sh --remove` deletes the layout, the six mods and the four keys. Your settings file `~/.config/herdr-app/sab.json` stays; delete it by hand if you like.
+**Remove.** `scripts/install.sh --remove` deletes the layout, the seven mods and the keys it added. Your settings file `~/.config/herdr-app/sab.json` stays; delete it by hand if you like.
 
 `HERDR_APP_HOME=/path scripts/install.sh` installs into another Herdr home.
 
@@ -205,23 +205,24 @@ Off by default: turn it on in settings → Panels. What Claude Code loads as con
 
 The header totals what is loaded every session. Click a file to read it; ↗ opens it in an editor. The list follows changes to the memory folder as Claude writes them. This computer only.
 
-### Ports
-
-Off by default: turn it on in settings → Panels. The TCP ports listening on the focused pane's machine (`lsof -iTCP -sTCP:LISTEN`), read every 5 s while the panel is shown:
-
-- **This folder**: ports whose process was started in the pane's folder, in a folder inside it, or in a parent of it short of `~` (a server started at the repository root while the pane is in `src/`). Herdr doesn't tell mods which process runs in a pane, so this goes by each process's working folder; a server a script started from elsewhere lands under Other folders.
-- **Other folders**: everything else (settings → Panels → Ports from other folders).
-- **System**: processes started in `/`, such as AirPlay (`ControlCenter`) and other app daemons. Hidden unless you turn on System ports.
-
-Each row shows the port, a short name for the command (`node vite`, `java GradleDaemon`), how long it has run and its folder; hover for the full command line and process id. ↗ opens `http://localhost:<port>`, the copy button copies the URL, and ✕ stops the process (`kill`; press again within 4 s to confirm). Commands in `ports.ignore` (`claude` by default: Claude Code's own IDE bridge) are never listed. A pane on another machine reads that machine's ports, if it has `lsof`.
-
-**On the tab bar**, the Ports button shows the focused pane's ports: `:3000`, `:3000 :5173`, or `Ports 3` for more. For that, `sab-tabs` runs `lsof` every 5 s (about 0.1 s each time) while the panel is enabled; turn off **Ports on the button** to stop it.
-
 ### Preview
 
 One file, rendered: Markdown is drawn, anything else shown as read-only code. It reloads whenever the file changes, so you can watch an agent write a plan or a doc. Open it from **Open with → Preview in the panel**, on any text file.
 
 ---
+
+### Ports on each pane
+
+Off by default: turn on **Ports button on panes** in settings → Panels. Each pane's header then has a plug button beside split, zoom and close (shown on hover). While something listens from the pane's folder, the button stays visible with the port numbers: `:3000`, `:3000 :5173`, or `3 ports`.
+
+Click it for a small popup of that pane's ports:
+
+- **This folder**: ports whose process was started in the pane's folder, in a folder inside it, or in a parent of it short of `~` (a server started at the repository root while the pane is in `src/`). Herdr doesn't tell mods which process runs in a pane, so this goes by each process's working folder; a server a script started from elsewhere lands under Other folders.
+- **Other folders** (click to expand): every other listening port. Processes started in `/`, such as AirPlay (`ControlCenter`) and other app daemons, only with **System ports** on.
+
+Each row shows the port, a short name for the command (`node vite`, `python http.server`, `java GradleDaemon`) and how long it has run; hover for the full command line and process id. ↗ opens `http://localhost:<port>`, the copy button copies the URL, and ✕ stops the process (`kill`; press again within 4 s to confirm). Esc or a click beside the popup closes it. Commands in `ports.ignore` (`claude` by default: Claude Code's own IDE bridge) are never listed. A pane on another machine reads that machine's ports in the popup, if it has `lsof`.
+
+For the numbers on the buttons, `sab-tabs` runs `lsof` on this computer every 5 s (about 0.1 s each time) while the setting is on.
 
 ## 4. Tabs that name themselves
 
@@ -402,7 +403,7 @@ It looks like Herdr's own Settings and saves as you click. There is no Save butt
 | | Open in Finder | on | the focused pane's folder |
 | | Open in editor | on | `⌘⇧O` works either way |
 | | Labels beside icons | on | Off: icons only |
-| **Panels** | Files · Changes · Pull requests · Issues · Memory · Ports | Issues, Memory and Ports off | chips; off: no button |
+| **Panels** | Files · Changes · Pull requests · Issues · Memory | Issues and Memory off | chips; off: no button |
 | | Commit from Changes | on | |
 | | Create PR from Changes | on | push + `gh pr create --fill` |
 | | Create pull requests as drafts | on | Changes and PR panels |
@@ -414,10 +415,9 @@ It looks like Herdr's own Settings and saves as you click. There is no Save butt
 | | Merge with | Repo default | Squash · Merge · Rebase |
 | | Actions on the open list | on | ↗, Review, Describe |
 | | Issues: show up to | 100 | 25–500 |
-| | Ports on the button | on | the focused pane's ports on the Ports button; lsof in the background |
-| | Ports: check every | 5 s | 2–60 s |
-| | Ports from other folders | on | below the pane's own |
-| | System ports | off | processes started in `/` |
+| | Ports button on panes | off | a plug in each pane's header; the ports listening from its folder |
+| | Ports: check every | 5 s | 2–60 s, lsof in the background |
+| | System ports | off | Other folders also lists processes started in `/` |
 | **GitHub** | Logged in to gh | — | every login; **Make active** (`gh auth switch`), **Add…** (`gh auth login`) |
 | | Find it automatically | on | first account that can see the repository |
 | | Pinned | none | `owner/name=login, …`; the panels' account menu sets these |
@@ -499,7 +499,7 @@ The project was called herdr-sab, and its internal names keep the `sab` prefix: 
 ```
 sab/
   layouts/sab.json        Herdr's main layout; tabs → sab-tabs, footer → sab-chrome,
-                          panel-body stack holds the seven panels
+                          panel-body stack holds the six panels; pane headers → sab-pane
   keys.json               layout:sab keys, merged by the installer
   shared/config.js        settings defaults + load/save; copied into each mod
   shared/jira.js          Jira ticket titles (curl + netrc), shared "sab.jira.titles"
@@ -507,11 +507,12 @@ sab/
   mods/
     sab-tabs/             tab bar: names, context, gcloud (gcloud.js: project switcher), buttons; publishes sab.json
       context.js          status-line snapshot readings
-    sab-panel/            one mod, seven panels chosen by props.panel
-      files.js changes.js pr.js issues.js memory.js ports.js preview.js lib.js icons/
+    sab-panel/            one mod, six panels chosen by props.panel, and the ports popup
+      files.js changes.js pr.js issues.js memory.js preview.js ports.js lib.js icons/
     sab-open-with/        the editor picker
     sab-settings/         the settings window
     sab-chrome/           Herdr's sidebar footer + "herdr-toolkit settings"
+    sab-pane/             Herdr's pane header + the ports button
     sab-spaces/           Herdr's spaces list + worktrees, pinned repos, context %, ticket titles
       list.js menus.js git.js   the list; its menus and dialogs (props.view); git helpers
 scripts/

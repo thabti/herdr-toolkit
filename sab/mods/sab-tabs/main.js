@@ -27,9 +27,9 @@ import { spaces, panes, run, openOverlay, theme, window, layout, settings, exec,
 import { ClaudeContext, cleanTitle } from "./context.js";
 import { cfg, readSettings, SHARED_KEY, CONTEXT_KEY, jiraKey, jiraUrl, withPin } from "./config.js";
 import { jiraTitle, fetchJiraTitles, loadJiraCache } from "./jira.js";
-import { shared, setShared, notify, props, home } from "herdr";
+import { shared, setShared, notify, props } from "herdr";
 import { ProjectPicker, openProjects } from "./gcloud.js";
-import { readPorts, belongs, isIgnored } from "./portscan.js";
+import { readPorts, PORTS_KEY } from "./portscan.js";
 
 const ICON = "mods/sab-panel/icons/";
 const PANELS = [
@@ -38,7 +38,6 @@ const PANELS = [
   { id: "pr", label: "PR", icon: "pull-request" },
   { id: "issues", label: "Issues", icon: "issue" },
   { id: "memory", label: "Memory", icon: "file-text" },
-  { id: "ports", label: "Ports", icon: "plug" },
 ];
 // Panels switched on in settings; Preview always (it opens from Open with).
 const enabledPanels = () => [...PANELS.filter((p) => cfg().panels[p.id] !== false).map((p) => p.id), "preview"];
@@ -114,9 +113,8 @@ class TabBar {
     });
     tick(cx);
     cx.timer.every(3000, tick);
-    // Listening ports for the Ports button (ports.tabCount): lsof every ports.refreshSeconds.
-    this.portScan = null;
-    cx.timer.every(1000, (cx) => this.portsTick(cx));
+    // Listening ports for the pane headers' ports button (ports.enabled).
+    cx.timer.every(1000, () => this.portsTick());
     // Ages in tooltips and the stale dimming move slowly: once a minute is enough.
     cx.timer.every(60000, (cx) => cx.notify());
 
@@ -172,35 +170,19 @@ class TabBar {
 
   // ---- ports ----
 
-  // Reads the listening ports on the focused pane's machine for the Ports button.
-  // The matching to the pane happens while drawing, so switching panes is instant.
-  portsTick(cx) {
-    const o = cfg();
-    if (o.panels.ports === false || !o.ports.tabCount) {
-      if (this.portScan) { this.portScan = null; cx.notify(); }
-      return;
-    }
-    const space = spaces().find((s) => s.active), { on } = this.paneFolder(space, panes());
-    const every = Math.max(2, Number(o.ports.refreshSeconds) || 5) * 1000;
-    if (this.portsBusy || (this.portScan?.on === on && Date.now() - this.portScan.at < every)) return;
+  // This computer's listening ports, as shared "sab.ports" ({ at, rows }) for the
+  // pane headers (sab-pane), every ports.refreshSeconds. Published only when
+  // they changed, so the headers redraw only then.
+  portsTick() {
+    const o = cfg().ports;
+    if (!o.enabled) { if (shared(PORTS_KEY)) setShared(PORTS_KEY, null); return; }
+    const every = Math.max(2, Number(o.refreshSeconds) || 5) * 1000;
+    if (this.portsBusy || Date.now() - (this.portsAt ?? 0) < every) return;
     this.portsBusy = true;
-    cx.spawn(async (cx) => {
-      let rows = null;
-      try { rows = await readPorts(on); } catch {}
-      const sig = (r) => JSON.stringify((r ?? []).map((x) => [x.port, x.pid, x.cwd]));
-      const changed = this.portScan?.on !== on || sig(this.portScan?.rows) !== sig(rows);
-      this.portScan = { on, rows, at: Date.now() };
-      this.portsBusy = false;
-      if (changed) cx.notify();
-    });
-  }
-
-  // The focused pane's ports, from the last scan of its machine; null when unknown.
-  panePorts(where) {
-    const scan = this.portScan;
-    if (!scan?.rows || scan.on !== where.on || !where.cwd) return null;
-    const ignore = cfg().ports.ignore ?? [], homeDir = where.on ? null : home();
-    return scan.rows.filter((r) => !isIgnored(r, ignore) && belongs(r.cwd, where.cwd, homeDir)).map((r) => r.port);
+    readPorts(null).then((rows) => {
+      const slim = rows.map(({ port, pid, command, name, cwd }) => ({ port, pid, command, name, cwd }));
+      if (JSON.stringify(shared(PORTS_KEY)?.rows) !== JSON.stringify(slim)) setShared(PORTS_KEY, { at: Date.now(), rows: slim });
+    }).catch(() => {}).finally(() => { this.portsBusy = false; this.portsAt = Date.now(); });
   }
 
   // Jira titles asked for while drawing; redraws when some arrived.
@@ -397,20 +379,16 @@ class TabBar {
     const panelButton = ({ id, label, icon }) => {
       const on = panel && !panel.hidden && body?.active === id;
       // Changes shows the focused pane's branch, else its own name.
-      const branch = id === "changes" ? where.branch : null;
-      // Ports shows the focused pane's ports: ":3000 :5173", or "Ports 3" for more.
-      const ports = id === "ports" ? this.panePorts(where) : null;
-      const portText = ports?.length ? (ports.length <= 2 ? ports.map((n) => `:${n}`).join(" ") : `Ports ${ports.length}`) : null;
-      const text = branch || portText || label;
-      const tip = branch ? `Changes on ${branch}` : ports?.length ? `Listening from this folder: ${ports.map((n) => `:${n}`).join(" ")}` : label;
+      const branch = id === "changes" ? where.branch : null, text = branch || label;
+      const tip = branch ? `Changes on ${branch}` : label;
       return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
         .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", stop)
         .on_click(() => {
           if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-        }).when(!labels || Boolean(branch) || Boolean(portText), (el) => el.tooltip(tip)).child(svg(`${ICON}${icon}.svg`).size(14))
-        .when(labels || Boolean(portText), (el) => el.child(div().max_w(160).truncate().child(labels ? text : portText)));
+        }).when(!labels || Boolean(branch), (el) => el.tooltip(tip)).child(svg(`${ICON}${icon}.svg`).size(14))
+        .when(labels, (el) => el.child(div().max_w(160).truncate().child(text)));
     };
     const hasPane = Boolean(focused()?.cwd || allPanes.some((p) => p.focused && p.cwd));
     const editor = h_flex().id("open-editor").h(26).px(8).gap(5).flex_none().items_center().rounded(6).text_size(12)

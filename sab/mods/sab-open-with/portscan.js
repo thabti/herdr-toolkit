@@ -7,12 +7,15 @@
 //   lsof -iTCP -sTCP:LISTEN   ports, process ids and commands
 //   lsof -d cwd               each process's folder
 //   ps -o etime,command       how long it has run and its full command line
-// sab-tabs reads them every ports.refreshSeconds for the Ports button; the Ports
-// panel reads its own while shown.
+// sab-tabs reads this computer's every ports.refreshSeconds and publishes them as
+// shared PORTS_KEY ({ at, rows }) for the pane headers' ports button (sab-pane);
+// the ports popup reads its own while open.
 //
 // Herdr does not let a mod import another mod's files, so this file is copied
 // into each mod by scripts/sync-shared.sh. Edit sab/shared/portscan.js only.
 import { exec, home } from "herdr";
+
+export const PORTS_KEY = "sab.ports";
 
 // lsof -F output: one field per line, a letter then its value.
 function fields(text) {
@@ -47,7 +50,10 @@ export function shortCommand(command, fallback) {
   const base = (w) => w.replace(/\/+$/, "").split("/").pop();
   const first = base(words[0]);
   const runtimes = /^(node|bun|deno|python[\d.]*|ruby|java|php|npm|npx|pnpm|yarn|uv|go)$/;
-  if (!runtimes.test(first)) return first;
+  if (!runtimes.test(first.toLowerCase())) return first;
+  // python -m http.server → python http.server
+  const mod = words.indexOf("-m");
+  if (mod > 0 && words[mod + 1]) return `${first.toLowerCase().replace(/[\d.]+$/, "")} ${words[mod + 1]}`;
   // java: the jar after -jar, else the main class (org.gradle…GradleDaemon → GradleDaemon).
   if (first === "java") {
     const jar = words[words.indexOf("-jar") + 1];
