@@ -17,6 +17,8 @@ import { exec, theme, home, notify, settings } from "herdr";
 import { location, ICON, cfg, openUrl } from "./lib.js";
 import { readPorts, belongs, isSystem, isIgnored, portUrl, uptimeText } from "./portscan.js";
 
+// The popup's size; sab-pane opens it with the same numbers.
+export const POPUP = { width: 380, height: 440 };
 const short = (p) => { const h = home(); return !p ? "" : p === h ? "~" : p.startsWith(h + "/") ? "~" + p.slice(h.length) : p; };
 
 export class Ports {
@@ -66,53 +68,66 @@ export class Ports {
     });
   }
 
+  // One line per port: the port, the command (and its folder under Other), and
+  // its age; on hover the age gives way to open, copy and stop.
   row(r, t, showFolder) {
-    const id = `${r.pid}:${r.port}`, url = portUrl(r);
+    const id = `${r.pid}:${r.port}`, url = portUrl(r), hot = this.hot === id;
     const arming = this.armed?.id === id && Date.now() - this.armed.at <= 4000;
-    const icon = (key, name, tip, action, enabled = true) => div().id(`port-${key}-${id}`).p(4).rounded(5).flex_none()
-      .text_color(enabled ? t.muted : t.dim).tooltip(tip)
+    const icon = (key, name, tip, action, enabled = true) => div().id(`port-${key}-${id}`).size(22).flex().items_center().justify_center()
+      .rounded(5).flex_none().text_color(enabled ? t.muted : t.dim).tooltip(tip)
       .when(enabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { cx.stop_propagation(); action(cx); }))
       .child(svg(`${ICON}${name}.svg`).size(13));
-    const sub = [showFolder ? short(r.cwd) : null, uptimeText(r.uptime)].filter(Boolean).join(" · ");
-    return h_flex().id(`port-${id}`).flex_none().px(8).py(4).gap(8).items_center().rounded(6)
-      .hover((s) => s.bg(t.hover)).tooltip(`${r.args}\nprocess ${r.pid} · ${r.hosts.join(", ")}`)
-      .child(div().flex_none().min_w(50).font_family(settings().font_family ?? "JetBrains Mono").font_semibold().child(`:${r.port}`))
-      .child(v_flex().flex_1().min_w(0)
-        .child(div().min_w(0).truncate().child(r.name || r.command))
-        .when(Boolean(sub), (el) => el.child(div().text_size(11).text_color(t.dim).truncate().child(sub))))
-      .child(icon("open", "external", this.on ? `On ${this.on}: open it there` : `Open ${url}`, () => openUrl(url), !this.on))
-      .child(icon("copy", "copy", `Copy ${url}`, (cx) => cx.write_to_clipboard(url)))
-      .child(arming
-        ? div().id(`port-stop-${id}`).px(6).py(2).rounded(5).flex_none().cursor_pointer().text_size(11.5).font_semibold()
-          .bg(t.ansi1).text_color("#fff").tooltip(`Press again to stop process ${r.pid}`)
-          .on_click((_e, cx) => { cx.stop_propagation(); this.stop(r, cx); }).child("Stop?")
-        : icon("stop", "close", `Stop ${r.name} (process ${r.pid})`, (cx) => this.stop(r, cx)));
+    const right = arming
+      ? div().id(`port-stop-${id}`).h(22).px(8).flex().items_center().rounded(5).flex_none().cursor_pointer().text_size(11.5).font_semibold()
+        .bg(t.ansi1).text_color(t.background).tooltip(`Press again to stop process ${r.pid}`)
+        .on_click((_e, cx) => { cx.stop_propagation(); this.stop(r, cx); }).child("Stop?")
+      : hot
+        ? h_flex().flex_none().gap(1)
+          .child(icon("open", "external", this.on ? `On ${this.on}: open it there` : `Open ${url}`, () => openUrl(url), !this.on))
+          .child(icon("copy", "copy", `Copy ${url}`, (cx) => cx.write_to_clipboard(url)))
+          .child(icon("stop", "close", `Stop ${r.name} (process ${r.pid})`, (cx) => this.stop(r, cx)))
+        : div().flex_none().text_size(11).text_color(t.dim).child(uptimeText(r.uptime));
+    return h_flex().id(`port-${id}`).h(32).flex_none().px(8).gap(10).items_center().rounded(6)
+      .when(hot, (el) => el.bg(t.hover))
+      .on_hover((h, cx) => { if (h) this.hot = id; else if (this.hot === id) this.hot = null; cx.notify(); })
+      .tooltip(`${r.args}\nprocess ${r.pid} · ${r.hosts.join(", ")}`)
+      .child(div().flex_none().w(58).px(6).py(1).rounded(4).bg(t.accent + "1f").text_color(t.accent)
+        .font_family(settings().font_family ?? "JetBrains Mono").text_size(12).font_semibold().child(`:${r.port}`))
+      .child(h_flex().flex_1().min_w(0).gap(6).items_center()
+        .child(div().flex_none().max_w(150).truncate().child(r.name || r.command))
+        .when(showFolder && Boolean(r.cwd), (el) => el.child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(short(r.cwd)))))
+      .child(right);
   }
 
   render(cx) {
     const t = theme();
     const { mine, others } = this.split();
-    const note = (text) => div().px(8).py(6).text_size(12).text_color(t.dim).child(text);
-    const header = h_flex().h(36).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
-      .child(svg(`${ICON}plug.svg`).size(14).text_color(t.muted))
-      .child(div().font_semibold().child("Ports"))
-      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(`${short(this.cwd)}${this.on ? ` on ${this.on}` : ""}`))
-      .child(div().id("ports-refresh").p(4).rounded(5).cursor_pointer().text_color(t.muted).tooltip("Read again")
-        .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.at = 0; this.refresh(cx); })
+    const note = (text) => div().px(10).py(10).text_size(12).text_color(t.dim).child(text);
+    const label = (text) => div().flex_none().px(10).pt(8).pb(4).text_size(10.5).font_semibold().text_color(t.dim).child(text.toUpperCase());
+    const header = h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(svg(`${ICON}plug.svg`).size(14).flex_none().text_color(t.muted))
+      .child(v_flex().flex_1().min_w(0)
+        .child(div().font_semibold().child("Ports"))
+        .child(div().truncate().text_size(11).text_color(t.dim).child(`${short(this.cwd)}${this.on ? ` on ${this.on}` : ""}`)))
+      .child(div().id("ports-refresh").size(24).flex().items_center().justify_center().flex_none().rounded(5).cursor_pointer()
+        .text_color(t.muted).tooltip("Read again").hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_click((_e, cx) => { this.at = 0; this.refresh(cx); })
         .child(svg(`${ICON}refresh.svg`).size(13)));
     const body = this.error ? [note(this.error)]
       : !this.loaded ? [note("Reading…")]
       : [
+        label(`This folder${mine.length ? ` · ${mine.length}` : ""}`),
         ...(mine.length ? mine.map((r) => this.row(r, t, false)) : [note("Nothing listening from this folder")]),
-        ...(others.length ? [h_flex().id("ports-more").flex_none().mt(4).px(8).py(4).gap(6).items_center().rounded(6).cursor_pointer()
-          .text_size(12).text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
+        ...(others.length ? [h_flex().id("ports-more").h(28).flex_none().mt(6).px(10).gap(6).items_center().rounded(6).cursor_pointer()
+          .text_size(10.5).font_semibold().text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => { this.more = !this.more; cx.notify(); })
-          .child(svg(`${ICON}chevron-${this.more ? "down" : "right"}.svg`).size(12))
-          .child(`Other folders · ${others.length}`)] : []),
+          .child(svg(`${ICON}chevron-${this.more ? "down" : "right"}.svg`).size(11))
+          .child(`OTHER FOLDERS · ${others.length}`)] : []),
         ...(this.more ? others.map((r) => this.row(r, t, true)) : []),
       ];
-    return v_flex().id("ports").w_full().bg(t.background).text_color(t.foreground).text_size(13)
+    // A popup sizes to its content: a fixed width, and the list scrolls inside its own max height.
+    return v_flex().id("ports").w(POPUP.width - 2).overflow_hidden().bg(t.background).text_color(t.foreground).text_size(13)
       .child(header)
-      .child(v_flex().id("ports-list").max_h(420).p(4).overflow_y_scrollbar().children(body));
+      .child(v_flex().id("ports-list").w_full().max_h(POPUP.height - 48).px(4).pb(6).overflow_y_scrollbar().children(body));
   }
 }

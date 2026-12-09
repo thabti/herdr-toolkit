@@ -85,7 +85,7 @@ export default class Pane extends View {
       .tooltip(text ? `Listening from this folder: ${ports.map((n) => `:${n}`).join(" ")}` : "Ports")
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        openOverlay({ mod: "sab-panel", kind: "popup", width: 400, height: 460,
+        openOverlay({ mod: "sab-panel", kind: "popup", width: 380, height: 440,
           props: { panel: "ports", popup: true, cwd: p.cwd, on: machineOf(p) } });
       })
       .child(svg("mods/sab-panel/icons/plug.svg").size(13))
