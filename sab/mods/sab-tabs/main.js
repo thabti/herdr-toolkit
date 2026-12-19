@@ -30,6 +30,7 @@ import { jiraTitle, fetchJiraTitles, loadJiraCache } from "./jira.js";
 import { shared, setShared, notify, props } from "herdr";
 import { ProjectPicker, openProjects } from "./gcloud.js";
 import { readPorts, PORTS_KEY } from "./portscan.js";
+import { BRANCH_PRS_KEY, readOpenPrForBranch } from "./gh.js";
 import { SESSIONS_KEY, resolveActiveSessions, readAllSessions, loadSummaries, summarizeSession, statFile, needsSummary } from "./sessiondata.js";
 
 const ICON = "mods/sab-panel/icons/";
@@ -118,8 +119,10 @@ class TabBar {
     cx.timer.every(1000, () => this.portsTick());
     // Active AI sessions and periodic summarization for pane headers (sessions.enabled).
     this.summarizeAfter = Date.now() + 20000;
+    this.branchPrCache = new Map();
     if (!checking()) {
       cx.timer.every(1000, () => this.sessionsTick());
+      cx.timer.every(5000, () => this.branchPrsTick());
       cx.timer.every(60000, () => this.summarizeTick());
     }
     // Ages in tooltips and the stale dimming move slowly: once a minute is enough.
@@ -248,6 +251,38 @@ class TabBar {
         this.summarizeAt = Date.now();
       }
     })();
+  }
+
+  // Open PR per local pane (cwd, branch), published as shared "sab.branch.prs"
+  // so sab-pane can show a clickable #123 chip without running gh itself.
+  branchPrsTick() {
+    if (cfg().pane?.pr === false) { if (shared(BRANCH_PRS_KEY)) setShared(BRANCH_PRS_KEY, null); return; }
+    if (this.branchPrsBusy) return;
+    const remoteTabs = new Set(spaces().filter((s) => s.machine).flatMap((s) => (s.tabs ?? []).map((t) => t.id)));
+    const pairs = new Map();
+    for (const p of panes()) {
+      if (!p.terminal || !p.cwd || !p.branch || remoteTabs.has(p.tab)) continue;
+      pairs.set(`${p.cwd}|${p.branch}`, { cwd: p.cwd, branch: p.branch });
+    }
+    const ttl = Math.max(20, Number(cfg().pr?.refreshSeconds) || 60) * 1000;
+    const now = Date.now();
+    const due = [...pairs.entries()].filter(([k]) => {
+      const hit = this.branchPrCache.get(k);
+      return !hit || now - hit.at >= ttl;
+    }).slice(0, 6);
+    if (!due.length) return;
+    this.branchPrsBusy = true;
+    Promise.all(due.map(async ([k, { cwd, branch }]) => {
+      const pr = await readOpenPrForBranch(cwd, branch).catch(() => null);
+      this.branchPrCache.set(k, { at: Date.now(), pr });
+    })).then(() => {
+      const out = {};
+      for (const k of pairs.keys()) {
+        const pr = this.branchPrCache.get(k)?.pr ?? null;
+        if (pr) out[k] = pr;
+      }
+      if (JSON.stringify(shared(BRANCH_PRS_KEY) ?? {}) !== JSON.stringify(out)) setShared(BRANCH_PRS_KEY, out);
+    }).catch(() => {}).finally(() => { this.branchPrsBusy = false; });
   }
 
   // Jira titles asked for while drawing; redraws when some arrived.

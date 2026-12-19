@@ -60,6 +60,10 @@ export const DEFAULTS = {
     summarizeMinutes: 15,    // how often the background summarizer checks for new or updated sessions
     summarizeCommand: "claude -p --model haiku --no-session-persistence",  // CLI invoked with the prompt as its last argument
   },
+  pane: {
+    branch: true,            // show the git branch in each pane's header (click to copy)
+    pr: true,                // show the open PR number beside the branch (click to open in browser)
+  },
   github: {
     autoAccount: true,       // find the logged-in gh account that can see each repository
     accounts: {},            // pin by owner: { "my-org": "my-login" }

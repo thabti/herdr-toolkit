@@ -73,6 +73,8 @@ right. It follows the pane you're in, so each session sees its own repository.
   repository in its own section, with a filter chip per repository, and commits to the one you
   pick. A repository with **worktrees** shows each worktree the same way.
 - **Create PR** beside Commit pushes the branch and opens a draft pull request from its commits.
+- **Branch & open PR on each pane.** Each git pane's header shows its branch (click to copy) and,
+  when one is open, its PR number (`#123`, click to open in your browser).
 - **Ports on each pane** (off by default). A plug in the pane's header shows what listens from
   its folder (`:3000`); click it to open, copy or stop each one.
 - **AI Sessions on each pane** (off by default). Beside Ports, 1-click copy of the active session

@@ -97,6 +97,7 @@ User docs live in `docs/GUIDE.md`. Its §11 "How it is built" covers the file ma
 - Previous sessions come from `~/.gemini/antigravity-cli/conversation_summaries.db`, `~/.claude/history.jsonl`, and `~/.codex/state_5.sqlite`.
 - Periodic summarization (`sessions.summarize`, every `sessions.summarizeMinutes`, default 15 m): `sab-tabs` extracts clean user/assistant turns from transcripts via `python3` and runs `sessions.summarizeCommand` (default `claude -p --model haiku --no-session-persistence`), caching `{ text, at, mtime, size }` in `~/.config/herdr-app/data/sab-sessions-summaries.json` so unchanged sessions are skipped. Guarded by `!checking()`.
 - The shared file is `sessiondata.js`, not `sessions.js`, so `sync-shared.sh` never overwrites `sab-panel/sessions.js`.
+- **Branch & open PR on each pane** (`sab-pane/main.js`, `shared/gh.js`, `sab-tabs/main.js`): `pane.branch` (default on) shows `p.branch` with 1-click copy; `pane.pr` (default on) shows `#<number>` beside it when an open PR exists for `(cwd, branch)` and opens it in the browser on click. `sab-tabs` resolves open PRs via `readOpenPrForBranch` (using the repo's pinned/discovered `gh` account, cached per `(cwd, branch)` for `pr.refreshSeconds`) and publishes shared `BRANCH_PRS_KEY` (`sab.branch.prs`).
 
 ## Testing without the app
 

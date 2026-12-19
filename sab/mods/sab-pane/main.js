@@ -16,9 +16,10 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home, layout, spaces, shared, openOverlay } from "herdr";
+import { panes, props, run, theme, home, layout, spaces, shared, openOverlay, exec } from "herdr";
 import { cfg } from "./config.js";
 import { PORTS_KEY, belongs, isIgnored } from "./portscan.js";
+import { BRANCH_PRS_KEY } from "./gh.js";
 import { SESSIONS_KEY, agentLabel, shortId, sessionRef } from "./sessiondata.js";
 
 // Match the first visible tab frame, including the active child of a stack.
@@ -66,8 +67,14 @@ function paneSession(p) {
   return shared(SESSIONS_KEY)?.active?.[p.terminal] ?? null;
 }
 
+// herdr-toolkit: open PR for this pane's (cwd, branch), from sab-tabs' scan.
+function panePr(p) {
+  if (!p?.terminal || !p.cwd || !p.branch || machineOf(p)) return null;
+  return shared(BRANCH_PRS_KEY)?.[`${p.cwd}|${p.branch}`] ?? null;
+}
+
 export default class Pane extends View {
-  init() { this.hovered = false; this.copied = false; }
+  init() { this.hovered = false; this.copied = false; this.copiedBranch = false; }
 
   me() {
     return panes().find((p) => p.pane === props()?.pane);
@@ -101,6 +108,43 @@ export default class Pane extends View {
       })
       .child(svg("mods/sab-panel/icons/plug.svg").size(13))
       .when(Boolean(text), (el) => el.child(text));
+  }
+
+  // herdr-toolkit: git branch chip; click copies the branch name.
+  branchButton(t, p) {
+    const done = this.copiedBranch;
+    return h_flex().id(`ph-br-${p.pane}`).flex_none().h(20).px(4).gap(4).items_center().rounded(4)
+      .text_color(done ? t.ansi2 : t.muted).text_size(11.5)
+      .hover((s) => s.bg(t.hover).text_color(done ? t.ansi2 : t.foreground))
+      .tooltip(`Copy branch: ${p.branch}`)
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        cx.write_to_clipboard(p.branch);
+        this.copiedBranch = true;
+        cx.notify();
+        cx.spawn(async (cx) => {
+          await cx.sleep(1500);
+          this.copiedBranch = false;
+          cx.notify();
+        });
+      })
+      .child(svg(`mods/sab-panel/icons/${done ? "check" : "branch"}.svg`).size(12).flex_none())
+      .child(div().max_w(160).truncate().child(p.branch));
+  }
+
+  // herdr-toolkit: open PR chip beside the branch; click opens the PR in the browser.
+  prButton(t, p, pr) {
+    const tip = [`#${pr.number}${pr.isDraft ? " (draft)" : ""}${pr.title ? ` · ${pr.title}` : ""}`, "Click to open PR in browser"].join("\n");
+    return h_flex().id(`ph-pr-${p.pane}`).flex_none().h(20).px(5).gap(3).items_center().rounded(4)
+      .text_color(pr.isDraft ? t.muted : t.accent).text_size(11.5).font_medium()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(tip)
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        exec("open", [pr.url]).catch(() => exec("xdg-open", [pr.url])).catch(() => {});
+      })
+      .child(svg("mods/sab-panel/icons/pull-request.svg").size(12).flex_none())
+      .child(`#${pr.number}`);
   }
 
   // herdr-toolkit: 1-click copy of this pane's active AI session reference.
@@ -152,6 +196,8 @@ export default class Pane extends View {
     const portsOn = Boolean(p.terminal) && cfg().ports?.enabled, ports = portsOn ? panePorts(p) : null;
     const sessionsOn = Boolean(p.terminal) && !machineOf(p) && cfg().sessions?.enabled;
     const activeSession = sessionsOn ? paneSession(p) : null;
+    const branchOn = Boolean(p.terminal) && Boolean(p.branch) && cfg().pane?.branch !== false;
+    const openPr = branchOn && cfg().pane?.pr !== false ? panePr(p) : null;
     return h_flex()
       .id(`pane-head-${pane}`)
       .size_full()
@@ -171,6 +217,8 @@ export default class Pane extends View {
       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
+      .when(branchOn, el => el.child(this.branchButton(t, p)))
+      .when(Boolean(openPr), el => el.child(this.prButton(t, p, openPr)))
       .when(sessionsOn && Boolean(activeSession), el => el.child(this.copySessionButton(t, p, activeSession)))
       .when(sessionsOn && (this.hovered || Boolean(activeSession)), el => el.child(this.sessionsButton(t, p, activeSession)))
       .when(portsOn && (this.hovered || Boolean(ports?.length)), el => el.child(this.portsButton(t, p, ports)))

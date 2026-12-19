@@ -211,6 +211,10 @@ One file, rendered: Markdown is drawn, anything else shown as read-only code. It
 
 ---
 
+### Branch and open PR on each pane
+
+On by default (`pane.branch` and `pane.pr` in settings → Panels → Pane header). Each git pane's header shows its branch name beside the session and ports buttons — click to copy the branch name. When the branch has an open GitHub pull request, `#<number>` appears right beside it (dimmed for drafts); click to open the PR in your browser.
+
 ### Ports on each pane
 
 Off by default: turn on **Ports button on panes** in settings → Panels. Each pane's header then has a plug button beside split, zoom and close (shown on hover). While something listens from the pane's folder, the button stays visible with the port numbers: `:3000`, `:3000 :5173`, or `3 ports`.
@@ -424,6 +428,8 @@ It looks like Herdr's own Settings and saves as you click. There is no Save butt
 | | Merge with | Repo default | Squash · Merge · Rebase |
 | | Actions on the open list | on | ↗, Review, Describe |
 | | Issues: show up to | 100 | 25–500 |
+| | Branch name on panes | on | git branch in each pane's header; click to copy |
+| | Open PR number on panes | on | `#123` beside the branch when an open PR exists; click to open in browser |
 | | Ports button on panes | off | a plug in each pane's header; the ports listening from its folder |
 | | Ports: check every | 5 s | 2–60 s, lsof in the background |
 | | System ports | off | Other folders also lists processes started in `/` |
