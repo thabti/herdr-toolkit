@@ -224,6 +224,15 @@ Each row shows the port, a short name for the command (`node vite`, `python http
 
 For the numbers on the buttons, `sab-tabs` runs `lsof` on this computer every 5 s (about 0.1 s each time) while the setting is on.
 
+### AI Sessions on each pane
+
+Off by default: turn on **Session controls on panes** in settings → Panels. Each AI pane's header (Antigravity, Claude Code, Codex) then gains two controls beside Ports:
+
+- **1-click Copy Session**: shows the short session ID (`622a6005`) and copies a ready-to-paste reference snippet (`Antigravity session <id> (transcript: <path>)`) so another AI or chat can immediately inspect that session.
+- **Sessions popup**: opens a popup with **Current pane**, **This folder** (previous sessions from this folder), and expandable **Other folders**. Each row shows its cached LLM summary (or instant local preview until summarized), with buttons to copy the reference snippet, copy the raw session ID, or summarize on demand.
+
+With **Periodic summarization** on (default every 15 min), `sab-tabs` summarizes up to 3 recent sessions whose transcript changed using `sessions.summarizeCommand` (default `claude -p --model haiku --no-session-persistence`) and caches results in `~/.config/herdr-app/data/sab-sessions-summaries.json` by transcript mtime and size. Local panes only.
+
 ## 4. Tabs that name themselves
 
 A tab **you haven't named** is named by the first rule that matches:
@@ -418,6 +427,10 @@ It looks like Herdr's own Settings and saves as you click. There is no Save butt
 | | Ports button on panes | off | a plug in each pane's header; the ports listening from its folder |
 | | Ports: check every | 5 s | 2–60 s, lsof in the background |
 | | System ports | off | Other folders also lists processes started in `/` |
+| | Session controls on panes | off | beside Ports: 1-click Copy Session reference + Sessions & summaries popup |
+| | Periodic summarization | on | summarize recent sessions in the background, cached by mtime/size |
+| | Summarize every | 15 m | 5–120 m |
+| | Summarizer command | `claude -p --model haiku --no-session-persistence` | CLI run with the prompt as its last argument |
 | **GitHub** | Logged in to gh | — | every login; **Make active** (`gh auth switch`), **Add…** (`gh auth login`) |
 | | Find it automatically | on | first account that can see the repository |
 | | Pinned | none | `owner/name=login, …`; the panels' account menu sets these |
@@ -504,15 +517,16 @@ sab/
   shared/config.js        settings defaults + load/save; copied into each mod
   shared/jira.js          Jira ticket titles (curl + netrc), shared "sab.jira.titles"
   shared/portscan.js      listening ports (lsof + ps) and which belong to a folder
+  shared/sessiondata.js   AI session discovery (Antigravity, Claude Code, Codex) & periodic summarizer
   mods/
     sab-tabs/             tab bar: names, context, gcloud (gcloud.js: project switcher), buttons; publishes sab.json
       context.js          status-line snapshot readings
-    sab-panel/            one mod, six panels chosen by props.panel, and the ports popup
-      files.js changes.js pr.js issues.js memory.js preview.js ports.js lib.js icons/
+    sab-panel/            one mod, six panels chosen by props.panel, plus the ports and sessions popups
+      files.js changes.js pr.js issues.js memory.js preview.js ports.js sessions.js lib.js icons/
     sab-open-with/        the editor picker
     sab-settings/         the settings window
     sab-chrome/           Herdr's sidebar footer + "herdr-toolkit settings"
-    sab-pane/             Herdr's pane header + the ports button
+    sab-pane/             Herdr's pane header + the ports and AI session buttons
     sab-spaces/           Herdr's spaces list + worktrees, pinned repos, context %, ticket titles
       list.js menus.js git.js   the list; its menus and dialogs (props.view); git helpers
 scripts/

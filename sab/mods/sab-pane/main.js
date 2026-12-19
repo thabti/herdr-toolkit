@@ -3,6 +3,10 @@
 // listening from this pane's folder, as a popup of sab-panel (props.panel
 // "ports"); while the pane has some it stays shown with their numbers
 // (":3000"), read from shared "sab.ports", which sab-tabs publishes.
+// Modified for herdr-toolkit: AI session controls (sessions.enabled) beside
+// Ports: a 1-click Copy Session button (copies the reference snippet for
+// Antigravity, Claude Code, or Codex) and a Sessions button opening the
+// previous-sessions popup (sab-panel, props.panel "sessions").
 //
 // A pane's header, for layouts that frame their panes:
 //   { "tab": "active", "pane": { "header": { "content": { "mod": "pane" } } } }
@@ -15,6 +19,7 @@ import { h_flex } from "gpui-base";
 import { panes, props, run, theme, home, layout, spaces, shared, openOverlay } from "herdr";
 import { cfg } from "./config.js";
 import { PORTS_KEY, belongs, isIgnored } from "./portscan.js";
+import { SESSIONS_KEY, agentLabel, shortId, sessionRef } from "./sessiondata.js";
 
 // Match the first visible tab frame, including the active child of a stack.
 function paneFrame(node) {
@@ -55,8 +60,14 @@ function panePorts(p) {
   return scan.rows.filter((r) => !isIgnored(r, ignore) && belongs(r.cwd, p.cwd)).map((r) => r.port);
 }
 
+// herdr-toolkit: this pane's active AI session, from sab-tabs' last scan.
+function paneSession(p) {
+  if (!p?.terminal || machineOf(p)) return null;
+  return shared(SESSIONS_KEY)?.active?.[p.terminal] ?? null;
+}
+
 export default class Pane extends View {
-  init() { this.hovered = false; }
+  init() { this.hovered = false; this.copied = false; }
 
   me() {
     return panes().find((p) => p.pane === props()?.pane);
@@ -92,6 +103,43 @@ export default class Pane extends View {
       .when(Boolean(text), (el) => el.child(text));
   }
 
+  // herdr-toolkit: 1-click copy of this pane's active AI session reference.
+  copySessionButton(t, p, active) {
+    const ref = sessionRef(active);
+    const done = this.copied;
+    return h_flex().id(`ph-sc-${p.pane}`).flex_none().h(20).px(4).gap(4).items_center().rounded(4)
+      .text_color(done ? t.ansi2 : t.muted).text_size(11)
+      .hover((s) => s.bg(t.hover).text_color(done ? t.ansi2 : t.foreground))
+      .tooltip(`Copy ${agentLabel(active.agent)} session reference:\n${ref}`)
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        cx.write_to_clipboard(ref);
+        this.copied = true;
+        cx.notify();
+        cx.spawn(async (cx) => {
+          await cx.sleep(1500);
+          this.copied = false;
+          cx.notify();
+        });
+      })
+      .child(svg(`mods/sab-panel/icons/${done ? "check" : "copy"}.svg`).size(12))
+      .child(shortId(active.id));
+  }
+
+  // herdr-toolkit: opens the previous sessions & summaries popup for this pane.
+  sessionsButton(t, p, active) {
+    return h_flex().id(`ph-sl-${p.pane}`).flex_none().h(20).px(4).gap(4).items_center().rounded(4)
+      .text_color(t.dim).text_size(11.5)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip("AI sessions & summaries")
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        openOverlay({ mod: "sab-panel", kind: "popup", width: 430, height: 480,
+          props: { panel: "sessions", popup: true, cwd: p.cwd, on: machineOf(p), terminal: p.terminal, active } });
+      })
+      .child(svg("mods/sab-panel/icons/agent.svg").size(13));
+  }
+
   render(cx) {
     const t = theme();
     const p = this.me();
@@ -102,6 +150,8 @@ export default class Pane extends View {
     const pane = p.pane;
     const bottom = paneFrame(layout())?.header?.position === "bottom";
     const portsOn = Boolean(p.terminal) && cfg().ports?.enabled, ports = portsOn ? panePorts(p) : null;
+    const sessionsOn = Boolean(p.terminal) && !machineOf(p) && cfg().sessions?.enabled;
+    const activeSession = sessionsOn ? paneSession(p) : null;
     return h_flex()
       .id(`pane-head-${pane}`)
       .size_full()
@@ -121,6 +171,8 @@ export default class Pane extends View {
       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
+      .when(sessionsOn && Boolean(activeSession), el => el.child(this.copySessionButton(t, p, activeSession)))
+      .when(sessionsOn && (this.hovered || Boolean(activeSession)), el => el.child(this.sessionsButton(t, p, activeSession)))
       .when(portsOn && (this.hovered || Boolean(ports?.length)), el => el.child(this.portsButton(t, p, ports)))
       .when(this.hovered, el => el
         .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))

@@ -23,13 +23,14 @@
 // The same mod draws the gcloud project switcher, as an overlay with props.view "gcloud".
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, layout, settings, exec, focused, nextCommand } from "herdr";
+import { spaces, panes, terminals, checking, run, openOverlay, theme, window, layout, settings, exec, focused, nextCommand } from "herdr";
 import { ClaudeContext, cleanTitle } from "./context.js";
 import { cfg, readSettings, SHARED_KEY, CONTEXT_KEY, jiraKey, jiraUrl, withPin } from "./config.js";
 import { jiraTitle, fetchJiraTitles, loadJiraCache } from "./jira.js";
 import { shared, setShared, notify, props } from "herdr";
 import { ProjectPicker, openProjects } from "./gcloud.js";
 import { readPorts, PORTS_KEY } from "./portscan.js";
+import { SESSIONS_KEY, resolveActiveSessions, readAllSessions, loadSummaries, summarizeSession, statFile, needsSummary } from "./sessiondata.js";
 
 const ICON = "mods/sab-panel/icons/";
 const PANELS = [
@@ -115,6 +116,12 @@ class TabBar {
     cx.timer.every(3000, tick);
     // Listening ports for the pane headers' ports button (ports.enabled).
     cx.timer.every(1000, () => this.portsTick());
+    // Active AI sessions and periodic summarization for pane headers (sessions.enabled).
+    this.summarizeAfter = Date.now() + 20000;
+    if (!checking()) {
+      cx.timer.every(1000, () => this.sessionsTick());
+      cx.timer.every(60000, () => this.summarizeTick());
+    }
     // Ages in tooltips and the stale dimming move slowly: once a minute is enough.
     cx.timer.every(60000, (cx) => cx.notify());
 
@@ -183,6 +190,64 @@ class TabBar {
       const slim = rows.map(({ port, pid, command, name, cwd }) => ({ port, pid, command, name, cwd }));
       if (JSON.stringify(shared(PORTS_KEY)?.rows) !== JSON.stringify(slim)) setShared(PORTS_KEY, { at: Date.now(), rows: slim });
     }).catch(() => {}).finally(() => { this.portsBusy = false; this.portsAt = Date.now(); });
+  }
+
+  // ---- sessions ----
+
+  // Active AI session IDs per live local terminal, published as shared
+  // "sab.sessions" ({ at, active, summaries }) for sab-pane and the popup.
+  sessionsTick() {
+    const o = cfg().sessions;
+    if (!o?.enabled) { if (shared(SESSIONS_KEY)) setShared(SESSIONS_KEY, null); return; }
+    const every = Math.max(2, Number(o.refreshSeconds) || 5) * 1000;
+    if (this.sessionsBusy || Date.now() - (this.sessionsAt ?? 0) < every) return;
+    this.sessionsBusy = true;
+    Promise.all([
+      resolveActiveSessions(terminals()),
+      this.summariesLoaded ? Promise.resolve(null) : loadSummaries(),
+    ]).then(([active, loaded]) => {
+      const cur = shared(SESSIONS_KEY) ?? {};
+      const summaries = loaded ?? cur.summaries ?? {};
+      if (loaded) this.summariesLoaded = true;
+      if (JSON.stringify(cur.active) !== JSON.stringify(active) || (loaded && JSON.stringify(cur.summaries) !== JSON.stringify(summaries))) {
+        setShared(SESSIONS_KEY, { at: Date.now(), active, summaries });
+      }
+    }).catch(() => {}).finally(() => { this.sessionsBusy = false; this.sessionsAt = Date.now(); });
+  }
+
+  // Periodically summarizes up to 3 recent sessions whose transcript changed
+  // since the last cached summary. Runs sequentially in the background.
+  summarizeTick() {
+    const o = cfg().sessions;
+    if (!o?.enabled || !o.summarize || this.summarizeBusy) return;
+    const now = Date.now();
+    if (now < (this.summarizeAfter ?? 0)) return;
+    const every = Math.max(5, Number(o.summarizeMinutes) || 15) * 60000;
+    if (this.summarizeAt && now - this.summarizeAt < every) return;
+    this.summarizeBusy = true;
+    (async () => {
+      try {
+        const [all, summaries] = await Promise.all([readAllSessions({ limit: 30 }), loadSummaries()]);
+        let done = 0;
+        for (const s of all) {
+          if (done >= 3) break;
+          // Skip sessions actively written to in the last 30s if they already have a summary.
+          if (summaries[s.id]?.text && Date.now() - (s.updatedAt ?? 0) < 30000) continue;
+          const st = await statFile(s.transcript);
+          if (!st || st.size < 200 || !needsSummary(summaries[s.id], st)) continue;
+          const entry = await summarizeSession(s, { command: o.summarizeCommand }).catch(() => null);
+          if (entry) {
+            summaries[s.id] = entry;
+            const cur = shared(SESSIONS_KEY) ?? { active: {} };
+            setShared(SESSIONS_KEY, { ...cur, at: Date.now(), summaries: { ...(cur.summaries ?? {}), [s.id]: entry } });
+            done++;
+          }
+        }
+      } catch {} finally {
+        this.summarizeBusy = false;
+        this.summarizeAt = Date.now();
+      }
+    })();
   }
 
   // Jira titles asked for while drawing; redraws when some arrived.

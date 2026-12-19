@@ -31,6 +31,7 @@ const LISTS = {
   "jira.projects": { split: (v) => v.split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean), join: (a) => (a ?? []).join(", "), placeholder: "DS, WEB (empty: any)" },
   "jira.baseUrl": { split: (v) => v.trim(), join: (v) => v ?? "", placeholder: "https://your-site.atlassian.net", empty: "" },
   "jira.netrc": { split: (v) => v.trim(), join: (v) => v ?? "", placeholder: "~/.config/herdr-app/jira.netrc", empty: "" },
+  "sessions.summarizeCommand": { split: (v) => v.trim(), join: (v) => v ?? "", placeholder: "claude -p --model haiku --no-session-persistence" },
   // owner/name=login pairs; the panels' account menu writes these too.
   "github.repos": {
     split: (v) => Object.fromEntries(v.split(/[,\n]/).map((s) => s.split("=").map((x) => x.trim())).filter(([o, l]) => o.includes("/") && l)),
@@ -236,7 +237,13 @@ export default class Settings extends View {
       .child(this.heading(t, "Ports"))
       .child(this.toggle(t, "ports.enabled", "Ports button on panes", "In each pane's header: the ports listening from its folder, to open, copy or stop. Shows the numbers (:3000) while there are some."))
       .child(this.stepper(t, "ports.refreshSeconds", "Check every", "How often lsof runs in the background", { min: 2, max: 60, step: 1, unit: " s", disabled: !c.ports.enabled }))
-      .child(this.toggle(t, "ports.system", "System ports", "Other folders also lists processes started in /, such as AirPlay and other app daemons", !c.ports.enabled));
+      .child(this.toggle(t, "ports.system", "System ports", "Other folders also lists processes started in /, such as AirPlay and other app daemons", !c.ports.enabled))
+      .child(div().h(18))
+      .child(this.heading(t, "AI Sessions"))
+      .child(this.toggle(t, "sessions.enabled", "Session controls on panes", "Beside Ports: 1-click Copy Session reference (Antigravity, Claude Code, Codex) and a Sessions popup with previous sessions and summaries."))
+      .child(this.toggle(t, "sessions.summarize", "Periodic summarization", "Periodically summarize recent sessions whose transcript changed, cached on disk by mtime/size", !c.sessions.enabled))
+      .child(this.stepper(t, "sessions.summarizeMinutes", "Summarize every", "How often the background summarizer checks for new or updated sessions", { min: 5, max: 120, step: 5, unit: " m", disabled: !c.sessions.enabled || !c.sessions.summarize }))
+      .child(this.text(t, "sessions.summarizeCommand", "Summarizer command", "CLI run with the prompt as its last argument (default: claude -p --model haiku --no-session-persistence)", !c.sessions.enabled || !c.sessions.summarize));
   }
 
   contextPage(t, c) {

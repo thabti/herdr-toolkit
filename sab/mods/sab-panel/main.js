@@ -16,8 +16,9 @@ import { Issues } from "./issues.js";
 import { Preview } from "./preview.js";
 import { Memory } from "./memory.js";
 import { Ports } from "./ports.js";
+import { Sessions } from "./sessions.js";
 
-const PANELS = { files: Files, changes: Changes, pr: PullRequest, issues: Issues, memory: Memory, ports: Ports, preview: Preview };
+const PANELS = { files: Files, changes: Changes, pr: PullRequest, issues: Issues, memory: Memory, ports: Ports, sessions: Sessions, preview: Preview };
 
 export default class Panel extends View {
   init(_props, cx) {

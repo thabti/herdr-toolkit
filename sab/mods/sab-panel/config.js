@@ -53,6 +53,13 @@ export const DEFAULTS = {
     system: false,           // the popup's Other folders also lists processes started in / (system and app daemons)
     ignore: ["claude"],      // commands never listed (Claude Code's own IDE bridge)
   },
+  sessions: {
+    enabled: false,          // copy session ID + previous sessions popup in each AI pane's header, next to Ports
+    refreshSeconds: 5,       // how often active AI session IDs are resolved in the background
+    summarize: true,         // periodically summarize recent sessions in the background with an LLM
+    summarizeMinutes: 15,    // how often the background summarizer checks for new or updated sessions
+    summarizeCommand: "claude -p --model haiku --no-session-persistence",  // CLI invoked with the prompt as its last argument
+  },
   github: {
     autoAccount: true,       // find the logged-in gh account that can see each repository
     accounts: {},            // pin by owner: { "my-org": "my-login" }

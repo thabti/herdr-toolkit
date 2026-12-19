@@ -75,6 +75,9 @@ right. It follows the pane you're in, so each session sees its own repository.
 - **Create PR** beside Commit pushes the branch and opens a draft pull request from its commits.
 - **Ports on each pane** (off by default). A plug in the pane's header shows what listens from
   its folder (`:3000`); click it to open, copy or stop each one.
+- **AI Sessions on each pane** (off by default). Beside Ports, 1-click copy of the active session
+  reference (Antigravity, Claude Code, Codex) plus a popup of previous sessions with periodic
+  background summarization.
 - **Several `gh` accounts.** Each repository is read with the logged-in account that can see it,
   found automatically. The account menu in the panel header switches it per repository or adds
   one.

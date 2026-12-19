@@ -73,7 +73,7 @@ User docs live in `docs/GUIDE.md`. Its §11 "How it is built" covers the file ma
 
 ## Memory panel, sidebar context, Jira titles
 
-- **Off by default.** `panels.memory`, `ports.enabled`, `context.spaces`, `jira.titles` and `spaces.worktrees` default to false, so a fresh install behaves as before these features until they are turned on. With `spaces.worktrees` off, `sab-spaces` lists no free worktrees and its right-click opens Herdr's `menu` mod, not `menus.js`.
+- **Off by default.** `panels.memory`, `ports.enabled`, `sessions.enabled`, `context.spaces`, `jira.titles` and `spaces.worktrees` default to false, so a fresh install behaves as before these features until they are turned on. With `spaces.worktrees` off, `sab-spaces` lists no free worktrees and its right-click opens Herdr's `menu` mod, not `menus.js`.
 
 - **Memory** (`sab-panel/memory.js`): CLAUDE.md / CLAUDE.local.md / .claude/CLAUDE.md in the pane's folder and every parent, the repo's and `~/.claude` rules, and auto memory at `~/.claude/projects/<path with [^A-Za-z0-9] → ->/memory`. Worktrees have no memory folder of their own: it tries the main checkout (`--git-common-dir`), then the repo top, then the folder. Local only.
 - **Sidebar context:** sab-tabs publishes each Claude pane's reading as shared `CONTEXT_KEY` (`sab.context.panes`, `{ pane: { pct, at, size, model } }`) every 3 s. `list.js` `contextChip` takes the max per space. Setting `context.spaces`.
@@ -89,6 +89,14 @@ User docs live in `docs/GUIDE.md`. Its §11 "How it is built" covers the file ma
 - The headers' numbers come from shared `PORTS_KEY` (`sab.ports`, `{ at, rows }`), which sab-tabs publishes for this computer only, only on a change. A header must never run lsof itself (one per pane).
 - The shared file is `portscan.js`, not `ports.js`: sync-shared copies by name and would overwrite the popup.
 - Settings `ports.enabled` (off by default), `ports.refreshSeconds`, `ports.system`, `ports.ignore` (`["claude"]`). Stop runs `kill <pid>` with `{ cwd, on }`; a second press within 4 s confirms.
+
+## AI Sessions on each pane (`sab-pane`, `sab-panel/sessions.js`, `shared/sessiondata.js`)
+
+- Beside Ports in each pane's header (with `sessions.enabled`, off by default): a 1-click **Copy Session** button (copies `<Agent> session <id> (transcript: <path>)` when the pane runs Antigravity, Claude Code, or Codex) and a **Sessions** button opening `sab-panel` as a popup (`{ panel: "sessions", popup: true, cwd, on, terminal, active }`).
+- Active sessions are resolved in `sab-tabs` every `sessions.refreshSeconds` from `terminals()` foreground PIDs and published as shared `SESSIONS_KEY` (`sab.sessions`, `{ at, active, summaries }`): Claude via `~/.claude/sessions/<pid>.json` (or `--resume`), Antigravity via one batched `lsof -Fn -p <pids>` matching `.gemini/antigravity-cli/(presence|conversations|brain)/<uuid>`, Codex via `resume` argv or `~/.codex/state_5.sqlite`.
+- Previous sessions come from `~/.gemini/antigravity-cli/conversation_summaries.db`, `~/.claude/history.jsonl`, and `~/.codex/state_5.sqlite`.
+- Periodic summarization (`sessions.summarize`, every `sessions.summarizeMinutes`, default 15 m): `sab-tabs` extracts clean user/assistant turns from transcripts via `python3` and runs `sessions.summarizeCommand` (default `claude -p --model haiku --no-session-persistence`), caching `{ text, at, mtime, size }` in `~/.config/herdr-app/data/sab-sessions-summaries.json` so unchanged sessions are skipped. Guarded by `!checking()`.
+- The shared file is `sessiondata.js`, not `sessions.js`, so `sync-shared.sh` never overwrites `sab-panel/sessions.js`.
 
 ## Testing without the app
 
