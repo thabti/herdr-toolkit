@@ -131,8 +131,15 @@ export function belongs(procCwd, paneCwd, homeDir = home()) {
 // (system and app daemons, launched by launchd) or one in `ignore` (by command
 // or short name, e.g. Claude Code's own IDE bridge).
 export const isSystem = (row) => !row.cwd || row.cwd === "/";
-export const isIgnored = (row, ignore = []) =>
-  ignore.some((x) => x && (row.command === x || row.name === x || row.name.split(" ")[0] === x));
+export const isIgnored = (row, ignore = []) => {
+  const cmd = String(row.command ?? "").toLowerCase();
+  const name = String(row.name ?? "").toLowerCase();
+  const first = name.split(" ")[0];
+  return ignore.some((raw) => {
+    const x = String(raw ?? "").toLowerCase();
+    return x && (cmd === x || cmd.startsWith(x + " ") || name === x || first === x);
+  });
+};
 
 // The URL a port opens at: localhost unless it only listens on another address.
 export function portUrl(row) {

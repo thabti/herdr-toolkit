@@ -85,14 +85,14 @@ export class Ports {
         .on_click((_e, cx) => { cx.stop_propagation(); this.stop(r, cx); }).child("Stop?")
       : hot
         ? h_flex().flex_none()
-          .child(icon("open", "external", this.on ? `On ${this.on}: open it there` : `Open ${url}`, () => openUrl(url), !this.on))
           .child(icon("copy", "copy", `Copy ${url}`, (cx) => cx.write_to_clipboard(url)))
           .child(icon("stop", "close", `Stop ${r.name} (process ${r.pid})`, (cx) => this.stop(r, cx)))
         : div().flex_none().text_size(10.5).text_color(t.dim).child(uptimeText(r.uptime));
     return h_flex().id(`port-${id}`).h(SIZE.row).flex_none().px(6).gap(8).items_center().rounded(5).text_size(12)
+      .when(!this.on, (el) => el.cursor_pointer().on_click((_e, cx) => { cx.stop_propagation(); openUrl(url); }))
       .when(hot, (el) => el.bg(t.hover))
       .on_hover((h, cx) => { if (h) this.hot = id; else if (this.hot === id) this.hot = null; cx.notify(); })
-      .tooltip(`${r.args}\nprocess ${r.pid} · ${r.hosts.join(", ")}`)
+      .tooltip(`${!this.on ? `Click to open ${url}\n` : ""}${r.args}\nprocess ${r.pid} · ${r.hosts.join(", ")}`)
       .child(div().flex_none().w(50).text_color(t.accent)
         .font_family(settings().font_family ?? "JetBrains Mono").text_size(11.5).font_semibold().child(`:${r.port}`))
       .child(div().flex_none().max_w(showFolder ? 140 : 240).truncate().child(r.name || r.command))

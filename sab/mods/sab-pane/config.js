@@ -51,7 +51,7 @@ export const DEFAULTS = {
     enabled: false,          // a ports button in each pane's header: the ports listening from its folder, in a popup
     refreshSeconds: 5,       // how often lsof runs (in the background, and in the popup while open)
     system: false,           // the popup's Other folders also lists processes started in / (system and app daemons)
-    ignore: ["claude"],      // commands never listed (Claude Code's own IDE bridge)
+    ignore: ["claude", "antigravity", "codex", "language_server"], // commands never listed (AI agent internal bridges)
   },
   sessions: {
     enabled: false,          // copy session ID + previous sessions popup in each AI pane's header, next to Ports

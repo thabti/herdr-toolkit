@@ -88,7 +88,7 @@ User docs live in `docs/GUIDE.md`. Its §11 "How it is built" covers the file ma
 - **No pids from Herdr**, so a port belongs to a pane by folder: `belongs(procCwd, paneCwd)` is the same folder, inside it, or a parent of it, never `~` or `/`. Processes with cwd `/` are system (launchd daemons), hidden unless `ports.system`.
 - The headers' numbers come from shared `PORTS_KEY` (`sab.ports`, `{ at, rows }`), which sab-tabs publishes for this computer only, only on a change. A header must never run lsof itself (one per pane).
 - The shared file is `portscan.js`, not `ports.js`: sync-shared copies by name and would overwrite the popup.
-- Settings `ports.enabled` (off by default), `ports.refreshSeconds`, `ports.system`, `ports.ignore` (`["claude"]`). Stop runs `kill <pid>` with `{ cwd, on }`; a second press within 4 s confirms.
+- Settings `ports.enabled` (off by default), `ports.refreshSeconds`, `ports.system`, `ports.ignore` (`["claude", "antigravity", "codex", "language_server"]`, matched case-insensitively). Click a row to open `http://localhost:<port>`; hover shows copy and stop (`kill <pid>`, second press within 4 s confirms).
 
 ## AI Sessions on each pane (`sab-pane`, `sab-panel/sessions.js`, `shared/sessiondata.js`)
 

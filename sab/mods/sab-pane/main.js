@@ -96,7 +96,7 @@ export default class Pane extends View {
 
   // herdr-toolkit: the ports button; with ports, the numbers beside the plug.
   portsButton(t, p, ports) {
-    const text = ports?.length ? (ports.length <= 2 ? ports.map((n) => `:${n}`).join(" ") : `${ports.length} ports`) : null;
+    const text = ports?.length ? (ports.length === 1 ? `:${ports[0]}` : ports.length === 2 ? `:${ports[0]} :${ports[1]}` : `:${ports[0]} +${ports.length - 1}`) : null;
     return h_flex().id(`ph-p-${p.pane}`).flex_none().h(20).px(4).gap(4).items_center().rounded(4)
       .text_color(text ? t.muted : t.dim).text_size(11.5)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
